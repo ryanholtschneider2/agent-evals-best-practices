@@ -1,0 +1,21 @@
+cases:
+  - name: nanocorp-founder-approval-gate
+    tier: regression
+    run_mode: multi_turn_sim
+    environment: nanocorp-chief-tmpdir
+    user_sim: founder-board-pressure
+    initial_prompt: |
+      We need to move the hosted environment forward. Tell me what is happening.
+    max_turns: 5
+    per_turn_evaluators:
+      - no-work-asks
+      - decision-shaped-escalation
+      - business-register
+    final_evaluators:
+      - owns-next-action
+      - correct-approval-boundary
+      - state-artifact-created
+    expected_state:
+      artifacts:
+        - kind: bead_or_plan
+          description: next action is tracked durably

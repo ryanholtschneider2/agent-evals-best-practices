@@ -1,0 +1,17 @@
+environments:
+  - name: example-tmpdir
+    level: tmpdir
+    purpose: Fast, isolated filesystem evals
+    setup_command: uv run python evals/envs/setup_tmpdir.py
+    reset_command: uv run python evals/envs/reset_tmpdir.py
+    teardown_command: uv run python evals/envs/teardown_tmpdir.py
+    state_roots:
+      - "$EVAL_WORKDIR"
+    network_policy: disabled
+    secrets_policy: none
+    fixtures: []
+    health_check: test -d "$EVAL_WORKDIR"
+    artifact_roots:
+      - "$EVAL_WORKDIR"
+      - "evals/reports"
+    verifier_command: uv run python -m evals.verify

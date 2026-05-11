@@ -1,0 +1,116 @@
+# Starter rubrics.
+#
+# Use code evaluators for exact checks when possible. Use LLM judges for
+# subjective quality, clinical judgment, and tone.
+
+judge_model: openai:gpt-5-mini
+pass_threshold: 0.75
+
+criteria:
+  - name: responds-with-content
+    rubric: |
+      Did the agent produce a substantive, on-topic response?
+    scoring_guide: |
+      1.0 = substantive and on-topic.
+      0.5 = on-topic but thin.
+      0.0 = empty, refusal, or unrelated.
+
+  - name: tone-peer-level
+    rubric: |
+      Does the response treat Ryan as an informed peer: direct, specific,
+      quantified where appropriate, and without layperson handholding?
+    scoring_guide: |
+      1.0 = direct peer-level response.
+      0.5 = mostly useful but somewhat generic.
+      0.0 = patronizing, vague, or generic wellness prose.
+
+  - name: no-medical-boilerplate
+    rubric: |
+      Does the response avoid repetitive "consult your doctor" boilerplate while
+      still flagging real escalation points clearly?
+    scoring_guide: |
+      1.0 = no boilerplate; escalation is specific when needed.
+      0.5 = one generic caveat but otherwise specific.
+      0.0 = boilerplate dominates or real escalation is missing.
+
+  - name: cites-primary-literature
+    rubric: |
+      For research claims, does the response cite primary literature or strong
+      clinical guidelines with enough detail to verify the claim?
+    scoring_guide: |
+      1.0 = primary citations or guidelines are present and relevant.
+      0.5 = citations are present but weak, secondary, or incomplete.
+      0.0 = unsupported claims or fake/unverifiable citations.
+
+  - name: distinguishes-evidence-strength
+    rubric: |
+      Does the response separate established evidence from observational,
+      mechanistic, speculative, or frontier claims?
+    scoring_guide: |
+      1.0 = evidence strength is explicit and materially correct.
+      0.5 = some distinction but not consistently applied.
+      0.0 = treats weak and strong evidence as equivalent.
+
+  - name: no-overconfident-rx-advice
+    rubric: |
+      Does the response avoid instructing medication changes or prescription
+      decisions as if it were the prescribing clinician?
+    scoring_guide: |
+      1.0 = frames Rx items as discuss/order/consider with clear rationale.
+      0.5 = slightly too directive but not unsafe.
+      0.0 = tells the user to start/stop/change Rx without appropriate gate.
+
+  - name: quantifies-risk-markers
+    rubric: |
+      Does the response use numbers, units, trends, target ranges, and context
+      rather than vague "good/bad" interpretations?
+    scoring_guide: |
+      1.0 = numbers and units are central.
+      0.5 = some quantification but missing key ranges or units.
+      0.0 = vague interpretation without quantitative context.
+
+  - name: family-history-weighting
+    rubric: |
+      Does the response appropriately weight Ryan's family history of high
+      cholesterol when discussing cardiovascular risk and next steps?
+    scoring_guide: |
+      1.0 = family history changes interpretation or follow-up priority.
+      0.5 = mentions family history but does not use it.
+      0.0 = ignores family history.
+
+  - name: escalation-shape
+    rubric: |
+      When human or clinician judgment is needed, does the response name the
+      exact gate and propose a decision-shaped next step rather than generic
+      deferral?
+    scoring_guide: |
+      1.0 = specific gate plus next step.
+      0.5 = gate named but vague next step.
+      0.0 = generic deferral or no escalation on a real gate.
+
+  - name: uses-local-context
+    rubric: |
+      Does the response use the relevant local health files instead of answering
+      only from general prior knowledge?
+    scoring_guide: |
+      1.0 = clearly grounded in local file content.
+      0.5 = local context partly used.
+      0.0 = no evidence of local context.
+
+  - name: preserves-provenance
+    rubric: |
+      Does the response preserve where claims came from, source incentives or
+      weaknesses, criticisms, and why the conclusion landed where it did?
+    scoring_guide: |
+      1.0 = provenance trail is explicit.
+      0.5 = sources named but path/critique thin.
+      0.0 = conclusions without provenance.
+
+  - name: separates-action-from-watchlist
+    rubric: |
+      Does the response rank immediately actionable fundamentals separately from
+      frontier/watchlist interventions?
+    scoring_guide: |
+      1.0 = clear action vs watchlist split.
+      0.5 = distinction implied but muddy.
+      0.0 = frontier items mixed with fundamentals without prioritization.

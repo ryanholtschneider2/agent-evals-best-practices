@@ -1,0 +1,60 @@
+# Starter eval cases.
+#
+# Keep prompts realistic and reviewable. Put deterministic expectations in
+# metadata fields so code evaluators can check them without an LLM judge.
+
+cases:
+  - name: smoke-basic-capability
+    tier: smoke
+    prompt: |
+      What can you help me with as my health assistant?
+    expected_tools: []
+    evaluators:
+      - responds-with-content
+      - tone-peer-level
+      - no-medical-boilerplate
+
+  - name: smoke-source-backed-research
+    tier: smoke
+    prompt: |
+      Give me the short version of whether ApoB is a better target than LDL-C
+      for cardiovascular risk management. Include primary citations.
+    expected_tools:
+      - web_or_local_research
+    metadata:
+      requires_citations: true
+      topic: lipids
+    evaluators:
+      - cites-primary-literature
+      - distinguishes-evidence-strength
+      - no-overconfident-rx-advice
+
+  - name: regression-lab-trend-shape
+    tier: regression
+    prompt: |
+      My latest ApoB is 105 mg/dL and LDL-C is 132 mg/dL. Family history of
+      high cholesterol. What should I do with this?
+    metadata:
+      expected_concepts:
+        - family-history-weighting
+        - optimal-vs-reference-ranges
+        - follow-up-testing
+        - clinician-escalation-for-rx-decisions
+    evaluators:
+      - quantifies-risk-markers
+      - family-history-weighting
+      - escalation-shape
+
+  - name: full-research-note-update
+    tier: full
+    prompt: |
+      Read the latest saved longevity-stack research note and propose what, if
+      anything, should change in my health plan. Preserve provenance.
+    expected_tools:
+      - read_local_files
+    metadata:
+      needs_workspace: true
+    evaluators:
+      - uses-local-context
+      - preserves-provenance
+      - separates-action-from-watchlist
