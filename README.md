@@ -223,6 +223,12 @@ LangChain's Deep Agents eval writeup adds the strongest practical pattern for ag
 
 The RL-environments framing is useful even when we are not training with RL: each eval case should define task, action space, state, and verifier. For long-horizon tasks, add intermediate progress checks so the score can distinguish "failed at step 2" from "made it to step 19 then failed."
 
+agentskills.io documents an eval pattern specifically for **agent skills** — the same shape `aeval` uses for grading implementations against specs, applied to skill files instead. Three practices worth importing:
+
+1. **Test cases as `{prompt, expected_output, files}` triples** in `evals/evals.json`. Each case names a realistic user message, a human-readable description of success, and any input fixtures. Don't pre-commit pass/fail assertions before the first run — write them after seeing what the agent actually produced.
+2. **Workspace-per-iteration layout.** Each pass through the loop lands in `<skill>-workspace/iteration-N/eval-<case>/` with `with_skill/` and `without_skill/` subdirs, each containing `outputs/`, `timing.json`, `grading.json`. The baseline-vs-with-skill comparison is the experiment, not just the with-skill run.
+3. **Description-triggering as its own eval surface.** A skill that never triggers helps no one. Test the description against labeled queries (`should_trigger: true/false`), split them into train + validation, optimize the description, and re-test on validation to catch overfitting.
+
 ## Recommendation
 
 Use Pydantic Evals as the default runtime, keep cases and rubrics in YAML, and keep the harness provider-neutral. Add optional adapters later for OpenAI Evals, Braintrust, or LangSmith if you need hosted dashboards or production monitoring.
@@ -258,3 +264,7 @@ Inspiration material — generalized patterns we've leaned on, with attribution 
 - hamelsmu/evals-skills: https://github.com/hamelsmu/evals-skills
 - LangChain Deep Agents Evals: https://www.langchain.com/blog/evaluating-deep-agents-our-learnings
 - SuperAnnotate RL Environments: https://www.superannotate.com/blog/rl-environments
+- Agent Skills — Evaluating Skills: https://agentskills.io/skill-creation/evaluating-skills
+- Agent Skills — Optimizing Descriptions: https://agentskills.io/skill-creation/optimizing-descriptions
+- Agent Skills — Using Scripts: https://agentskills.io/skill-creation/using-scripts
+- Agent Skills home: https://agentskills.io/home
