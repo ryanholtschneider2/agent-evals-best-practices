@@ -1,0 +1,44 @@
+[project]
+name = "aebp"
+version = "0.1.0"
+description = "Base package for agent evals — reusable judges, runner, and YAML case schema. Pluggable into pydantic_evals."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Ryan Holtschneider" }]
+keywords = ["evals", "agents", "claude-code", "pydantic-evals", "llm-judge"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "pydantic>=2.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Pulls in the Claude Code Judge backend. Skip when only using deterministic
+# evaluators or another LLM provider.
+claude = ["claude-agent-sdk>=0.0.3"]
+# Pulls in pydantic_evals for the Dataset/Case/Evaluator runtime if the user
+# wants that shape rather than the simple `judges.claude_code.grade()` call.
+pydantic-evals = ["pydantic-evals>=0.0.50"]
+all = ["claude-agent-sdk>=0.0.3", "pydantic-evals>=0.0.50"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+aebp = "aebp.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aebp"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
