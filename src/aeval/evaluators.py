@@ -4,7 +4,7 @@ Each evaluator is a callable that takes an `EvalContext` (case + output +
 target_path) and returns a `CriterionResult`. The registry maps `kind:` strings
 (used in YAML case files) to constructors.
 
-LLM judges live in `aebp.judges.*`. They're registered here lazily so that
+LLM judges live in `aeval.judges.*`. They're registered here lazily so that
 importing this module doesn't require `claude-agent-sdk`.
 
 Add new deterministic evaluators by writing a function with this signature:
@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from aebp.schema import CriterionResult
+from aeval.schema import CriterionResult
 
 
 @dataclass

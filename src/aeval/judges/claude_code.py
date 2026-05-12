@@ -1,25 +1,17 @@
 """Claude Code LLM judge.
 
 Spawns a Claude Code agent via the Claude Agent SDK (OAuth via
-`~/.claude/.credentials.json` — no API key needed) with `Read`, `Bash`,
-`Grep`, `Glob` tool access. The agent reads a spec, exercises the target
-implementation behaviorally, and emits a JSON verdict at the end of its
-response.
+`~/.claude/.credentials.json`) with Read+Bash+Grep+Glob tool access.
+Reads a spec, exercises the target behaviorally, emits a JSON verdict
+at the end of its response.
 
-This is the dogfood-friendly default. For richer multi-evaluator stacks,
-pair this with `aebp.runner.run_suite` and a YAML case file.
+Two consumption shapes:
 
-Modeled on the `ClaudeCodeJudge` evaluator in
-polymer-dev/polymer/core-services/data-agent/evals/evaluators.py — same
-OAuth path, same JSON-at-end contract, same skeptical-stance prompt.
+1. **Bare async function** — `grade(spec, target)` → verdict dict.
+2. **`pydantic_evals.Evaluator`** — `ClaudeCodeJudge` for use in a
+   `Dataset(evaluators=[...])` stack.
 
-Usage:
-
-    from aebp.judges.claude_code import grade
-    import asyncio
-
-    verdict = asyncio.run(grade(spec_path="spec.md", target_path="impl/"))
-    print(verdict["score"])  # 0.0–1.0
+Same pattern as polymer-dev/data-agent's `ClaudeCodeJudge`.
 """
 
 from __future__ import annotations
@@ -28,8 +20,13 @@ import asyncio
 import json
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from pydantic_evals.evaluators import Evaluator, EvaluatorContext
+
+from aeval import telemetry
 
 DEFAULT_SYSTEM_PROMPT = """You are a strict, behavioral grader for a software project.
 Your job is to verify the implementation matches the spec — by RUNNING the
@@ -82,13 +79,28 @@ After all capability lines, emit a JSON verdict on its own line(s):
 
 Aim for 12-25 capability lines. Cover EVERY concrete capability the
 spec mentions, including CLI flags, response fields, error codes,
-ruff/test gates, README requirements. Don't pad the count — but don't
-collapse meaningful sub-capabilities either.
+ruff/test gates, README requirements.
 """
 
 
+@dataclass
+class GraderInput:
+    """One grader run's input — what a `Case.inputs` holds."""
+
+    project: str
+    spec_path: Path
+    target_path: Path
+
+
+@dataclass
+class GraderOutput:
+    """One grader run's output — what the task fn returns."""
+
+    verdict: dict[str, Any]
+
+
 def parse_grader_output(text: str) -> dict[str, Any]:
-    """Extract PASS/FAIL lines + JSON verdict from the grader's free-form text."""
+    """Extract PASS/FAIL lines + JSON verdict from grader free-form text."""
     pass_lines: list[str] = []
     fail_lines: list[str] = []
     for raw in text.splitlines():
@@ -103,7 +115,6 @@ def parse_grader_output(text: str) -> dict[str, Any]:
     fence_pattern = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
     candidates.extend(reversed(fence_pattern.findall(text)))
     if not candidates:
-        # Greedy backward match for a top-level {...} block.
         depth = 0
         end = -1
         for i in range(len(text) - 1, -1, -1):
@@ -156,39 +167,31 @@ async def grade(
     max_turns: int = 30,
     system_prompt: str = DEFAULT_SYSTEM_PROMPT,
     extra_add_dirs: list[str] | None = None,
+    project: str | None = None,
 ) -> dict[str, Any]:
-    """Run a Claude Code grader agent against (spec, target).
+    """Run a Claude Code grader against (spec, target).
 
-    Returns a verdict dict with keys: verdict, score, n_pass, n_fail,
-    capabilities, summary, pass_lines, fail_lines.
+    Returns a verdict dict (verdict, score, n_pass, n_fail, capabilities,
+    summary, pass_lines, fail_lines). Auth: OAuth via
+    `~/.claude/.credentials.json`. Strips `ANTHROPIC_API_KEY` so the
+    CLI doesn't route through the API-key path.
 
-    Auth: uses OAuth via `~/.claude/.credentials.json`. Strips
-    `ANTHROPIC_API_KEY` from the environment so the CLI doesn't route
-    through the API-key path instead.
+    `project` is the Logfire marker on the span.
     """
     spec_path = Path(spec_path)
     target_path = Path(target_path)
+    project_name = project or target_path.parent.name
 
     os.environ.pop("ANTHROPIC_API_KEY", None)
 
     try:
         from claude_agent_sdk import ClaudeAgentOptions, query
     except ImportError as exc:
-        return {
-            "verdict": "FAIL",
-            "score": 0.0,
-            "n_pass": 0,
-            "n_fail": 1,
-            "capabilities": [],
-            "summary": (
-                "grader bootstrap failed: claude-agent-sdk not installed. "
-                "Install via `pip install 'aebp[claude]'` or "
-                "`pip install claude-agent-sdk`."
-            ),
-            "error": str(exc),
-            "pass_lines": [],
-            "fail_lines": [],
-        }
+        return _bootstrap_fail(
+            "claude-agent-sdk not installed; install via "
+            "`pip install 'aeval[claude]'` or `pip install claude-agent-sdk`",
+            exc=str(exc),
+        )
 
     if not spec_path.is_file():
         return _bootstrap_fail(f"spec not found at {spec_path}")
@@ -218,35 +221,45 @@ async def grade(
 
     result_text = ""
     last_assistant_text = ""
-    try:
-        async for message in query(prompt=user_prompt, options=options):
-            if hasattr(message, "result") and message.result:
-                result_text = (
-                    message.result if isinstance(message.result, str)
-                    else str(message.result)
-                )
-            content = getattr(message, "content", None)
-            if content and isinstance(content, list):
-                for block in content:
-                    text = getattr(block, "text", None)
-                    if text:
-                        last_assistant_text = text
-    except Exception as exc:  # noqa: BLE001
-        return _bootstrap_fail(f"SDK call raised: {exc}")
+
+    with telemetry.span(
+        "aeval.claude_code.grade",
+        project=project_name,
+        spec_path=str(spec_path),
+        target_path=str(target_path),
+        max_turns=max_turns,
+    ):
+        try:
+            async for message in query(prompt=user_prompt, options=options):
+                if hasattr(message, "result") and message.result:
+                    result_text = (
+                        message.result if isinstance(message.result, str)
+                        else str(message.result)
+                    )
+                content = getattr(message, "content", None)
+                if content and isinstance(content, list):
+                    for block in content:
+                        text = getattr(block, "text", None)
+                        if text:
+                            last_assistant_text = text
+        except Exception as exc:  # noqa: BLE001
+            return _bootstrap_fail(f"SDK call raised: {exc}")
 
     final = result_text or last_assistant_text
     if not final:
         return _bootstrap_fail("grader produced no output")
 
-    return parse_grader_output(final)
+    verdict = parse_grader_output(final)
+    verdict["project"] = project_name
+    return verdict
 
 
-def grade_sync(*args, **kwargs) -> dict[str, Any]:
-    """Synchronous wrapper around `grade()` for shell/CLI consumers."""
+def grade_sync(*args: Any, **kwargs: Any) -> dict[str, Any]:
+    """Sync wrapper around `grade()` for shell/CLI consumers."""
     return asyncio.run(grade(*args, **kwargs))
 
 
-def _bootstrap_fail(reason: str) -> dict[str, Any]:
+def _bootstrap_fail(reason: str, exc: str | None = None) -> dict[str, Any]:
     return {
         "verdict": "FAIL",
         "score": 0.0,
@@ -254,7 +267,36 @@ def _bootstrap_fail(reason: str) -> dict[str, Any]:
         "n_fail": 1,
         "capabilities": [],
         "summary": reason,
-        "error": "bootstrap",
+        "error": "bootstrap" if exc is None else exc,
         "pass_lines": [],
         "fail_lines": [f"FAIL: grader bootstrap  (reason: {reason})"],
     }
+
+
+# ─── pydantic_evals.Evaluator adapter ───
+
+
+class ClaudeCodeJudge(Evaluator[GraderInput, GraderOutput]):
+    """Pydantic-Evals Evaluator wrapper for the Claude Code grader.
+
+    Drop into a `Dataset(evaluators=[...])`. Score is the verdict's
+    aggregate score (0.0–1.0); pair with the Evaluator's threshold or
+    Dataset.evaluators_threshold to convert to pass/fail.
+    """
+
+    async def evaluate(self, ctx: EvaluatorContext[GraderInput, GraderOutput]) -> float:
+        return float(ctx.output.verdict.get("score", 0.0))
+
+
+class ClaudeCodeJudgeBreakdown(Evaluator[GraderInput, GraderOutput]):
+    """Per-capability variant: returns a dict of bool scores so the
+    report shows one row per capability the grader produced."""
+
+    async def evaluate(
+        self, ctx: EvaluatorContext[GraderInput, GraderOutput]
+    ) -> dict[str, bool]:
+        caps = ctx.output.verdict.get("capabilities") or []
+        return {
+            cap.get("name", f"cap-{i}"): cap.get("status") == "PASS"
+            for i, cap in enumerate(caps)
+        }

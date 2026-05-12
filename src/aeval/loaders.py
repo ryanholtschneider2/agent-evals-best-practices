@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from aebp.schema import CasesFile, RubricsFile
+from aeval.schema import CasesFile, RubricsFile
 
 
 def load_cases(path: Path | str) -> CasesFile:

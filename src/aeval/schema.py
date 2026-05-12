@@ -1,7 +1,7 @@
 """Pydantic schema for case files, rubrics, and run reports.
 
 Originally drafted in `templates/schema.py` as a copy-paste starter; now
-load-bearing — `aebp.loaders` and `aebp.runner` import from here at runtime.
+load-bearing — `aeval.loaders` and `aeval.runner` import from here at runtime.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ RunMode = Literal["single_step", "full_turn", "multi_turn_sim", "environment_tas
 
 class EvaluatorSpec(BaseModel):
     """Reference to an evaluator + its parameters. Resolved against
-    aebp's registry (see `aebp.evaluators.REGISTRY`) at runtime."""
+    aeval's registry (see `aeval.evaluators.REGISTRY`) at runtime."""
 
     kind: str
     params: dict[str, Any] = Field(default_factory=dict)

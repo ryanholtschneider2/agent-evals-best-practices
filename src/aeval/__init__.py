@@ -1,4 +1,4 @@
-"""aebp — agent-evals-best-practices base package.
+"""aeval — agent-evals-best-practices base package.
 
 Two consumption shapes:
 
@@ -6,7 +6,7 @@ Two consumption shapes:
    reads a spec, exercises an implementation, and emits a verdict:
 
    ```python
-   from aebp.judges.claude_code import grade
+   from aeval.judges.claude_code import grade
 
    verdict = await grade(spec_path, target_path)
    print(verdict["score"])  # 0.0–1.0
@@ -16,7 +16,7 @@ Two consumption shapes:
    rubrics, tiers, and a mix of deterministic + LLM evaluators:
 
    ```python
-   from aebp.runner import run_suite
+   from aeval.runner import run_suite
 
    report = run_suite(cases_path="evals/cases/smoke.yaml")
    ```
@@ -24,7 +24,7 @@ Two consumption shapes:
 See the README and `templates/` for the YAML shape.
 """
 
-from aebp.schema import (
+from aeval.schema import (
     CaseResult,
     CaseSpec,
     CasesFile,
