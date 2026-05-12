@@ -2,6 +2,84 @@
 
 This is a starter convention for agent evaluation repos. It distills the local patterns in Prefect Orchestration, Nanocorp, and Polymer Data Agent, then aligns them with current public eval guidance from OpenAI, Pydantic Evals, LangSmith, Braintrust, DeepEval, and Docker Agent.
 
+The repo ships **two things**:
+
+1. **A runnable Python package — `aebp`** — for projects that want a base to depend on (the `Claude Code judge`, deterministic evaluators, YAML loaders, and a runner). See **Use as a library** below.
+2. **Templates + examples in `templates/` and `examples/`** — for projects that want to copy the patterns and own them.
+
+## Use as a library
+
+```bash
+pip install -e 'path/to/agent-evals-best-practices[claude]'
+```
+
+### One-call LLM judge (the simplest path)
+
+For "does this implementation match this spec" — spawn a Claude Code agent with full Read+Bash+Grep+Glob tools, hand it the spec + target, let it exercise capabilities behaviorally, get back a structured verdict:
+
+```bash
+aebp grade --spec path/to/spec.md --target path/to/impl --json
+```
+
+Or from Python:
+
+```python
+import asyncio
+from aebp.judges.claude_code import grade
+
+verdict = asyncio.run(grade("spec.md", "impl/"))
+print(verdict["score"], verdict["verdict"])
+for cap in verdict["capabilities"]:
+    print(cap["status"], cap["name"])
+```
+
+Authenticates via OAuth from `~/.claude/.credentials.json` (uses the user's Claude.ai subscription — no API key in the environment). Same pattern as `ClaudeCodeJudge` in polymer-dev/data-agent.
+
+### Full YAML-driven suite
+
+For per-case rubrics, tiers, and a mix of deterministic + LLM evaluators:
+
+```bash
+aebp run --cases evals/cases/smoke.yaml --rubrics evals/rubrics/shared.yaml
+```
+
+Or from Python:
+
+```python
+from aebp.runner import run_suite
+
+report = run_suite(
+    cases_path="evals/cases/smoke.yaml",
+    runtime=my_agent_runtime,  # (prompt, case) -> output_str
+    target_path="impl/",
+)
+print(report.n_passed, "/", report.n_cases, "passed")
+```
+
+Schema is in `src/aebp/schema.py`; YAML shape mirrors `templates/cases.yaml` + `templates/rubrics.yaml`.
+
+### Deterministic evaluators
+
+Available in the default registry — referenced by `kind:` in YAML cases:
+
+| Kind | Params | Use when |
+|---|---|---|
+| `file-exists` | `path` | An artifact should exist on disk under `--target`. |
+| `contains` | `keyword`, `case_sensitive?` | A substring must appear in the agent's output. |
+| `regex` | `pattern` | A regex must match the agent's output. |
+| `json-shape` | `required_keys` | Output must parse as JSON with given keys. |
+| `responds-with-content` | `min_chars` | Output must be substantive (length floor). |
+
+Add your own to `REGISTRY` in `aebp.evaluators` (or import + register at runtime).
+
+### Skipping the LLM dep
+
+If you only need the deterministic evaluators, skip the `[claude]` extra:
+
+```bash
+pip install -e 'path/to/agent-evals-best-practices'
+```
+
 ## Recommended Shape
 
 Use a code-first eval harness with YAML-authored cases and rubrics.
