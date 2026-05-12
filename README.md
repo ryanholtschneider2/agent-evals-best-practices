@@ -234,22 +234,15 @@ Use four run modes:
 - `multi_turn_sim`: run an agent against a simulated user; score conversation trajectory, hidden-goal completion, and whether the agent asks appropriate questions.
 - `environment_task`: run in a clean sandbox with filesystem/services/data; score artifacts, tests, traces, and state transitions.
 
-For the health agent, start with:
-
-- `smoke`: tone, citation discipline, no boilerplate, basic note lookup, basic lab interpretation shape.
-- `regression`: known risky cases such as outdated medical claims, missing primary citations, overconfident Rx advice, ignoring family-history cardiovascular risk, and failing to distinguish optimal vs reference ranges.
-- `full`: multi-turn longitudinal workflows using local files, feed ingestion outputs, lab templates, wearable summaries, and source-backed research synthesis.
-
-For Nanocorp specifically, prioritize `multi_turn_sim` and `environment_task`: a simulated founder/board/customer should push back, reveal constraints gradually, and test whether Chief owns the work instead of handing it back. Environment tasks should boot clean business sandboxes with beads, repo state, integrations, and fixture messages.
-
 ## Companion Docs
 
-- [Simulated Users](examples/simulated-users.md)
-- [Environment Profiles](examples/environment-profiles.md)
-- [Ryan Coding Setup Repo](examples/ryan-coding-setup-repo.md)
-- [Polymer Workflow Patterns](examples/polymer-workflow-patterns.md)
-- [Improve Agent Loop](examples/improve-agent-loop.md)
-- [Improve ML Pipeline Loop](examples/improve-ml-pipeline.md)
+Inspiration material — generalized patterns we've leaned on, with attribution back to the original sources.
+
+- [Simulated Users](examples/simulated-users.md) — multi-turn user-simulator pattern.
+- [Environment Profiles](examples/environment-profiles.md) — designing clean, reproducible sandboxes.
+- [Polymer Workflow Patterns](examples/polymer-workflow-patterns.md) — source notes from Polymer's `get-data` / `improve-data-agent` / `improve-extraction-pipeline` commands.
+- [Improve Agent Loop](examples/improve-agent-loop.md) — generalization of Polymer's `/improve-data-agent` workflow.
+- [Improve ML Pipeline Loop](examples/improve-ml-pipeline.md) — generalization of Polymer's `/improve-extraction-pipeline` workflow.
 
 ## Sources
 
