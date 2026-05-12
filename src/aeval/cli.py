@@ -73,7 +73,7 @@ def main() -> None:
         "--project",
         help="Logfire marker for this run (default: target's parent dir name).",
     )
-    p_grade.add_argument("--max-turns", type=int, default=30)
+    p_grade.add_argument("--max-turns", type=int, default=100)
     p_grade.add_argument("--json", action="store_true", help="Emit verdict JSON to stderr.")
     p_grade.set_defaults(func=_cmd_grade)
 

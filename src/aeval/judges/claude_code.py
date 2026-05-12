@@ -164,7 +164,7 @@ async def grade(
     spec_path: Path | str,
     target_path: Path | str,
     *,
-    max_turns: int = 30,
+    max_turns: int = 100,
     system_prompt: str = DEFAULT_SYSTEM_PROMPT,
     extra_add_dirs: list[str] | None = None,
     project: str | None = None,

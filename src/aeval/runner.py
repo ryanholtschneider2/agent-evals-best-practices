@@ -43,7 +43,7 @@ async def grade_project(
     project: str,
     spec_path: Path | str,
     target_path: Path | str,
-    max_turns: int = 30,
+    max_turns: int = 100,
 ) -> dict[str, Any]:
     """Wrap a single project's grade-against-spec call in a pydantic-evals
     Dataset (one case, two evaluators: score + per-capability breakdown).
