@@ -80,6 +80,59 @@ If you only need the deterministic evaluators, skip the `[claude]` extra:
 pip install -e 'path/to/agent-evals-best-practices'
 ```
 
+### Post-ship: trace analysis & the improve loop
+
+The eval suite above is the *pre-ship* half — grade a change on cases before it
+ships. `aeval.trace` + `aeval.improve` are the *post-ship* half: read your
+agents' **production traces** out of Logfire (or local fixtures), surface where
+they broke down, and turn that into prompt-change recommendations + new eval
+cases that feed back into the suite.
+
+Both modules are **product-agnostic** — service names and span-attribute keys are
+parameters, never hardcoded. The deterministic core is pure (no LLM, no I/O), so
+it is the primary unit-test target; the live LLM step that *generates* proposals
+stays in the consuming project (its system prompt names that project's agents +
+evaluator kinds), which then parses the reply with `parse_proposals`.
+
+```python
+from pathlib import Path
+
+from aeval.trace import make_source           # Logfire when a read token is set, else fixtures
+from aeval.improve import build_report, parse_proposals
+
+# 1. Ingest — normalized TraceRecords from Logfire or on-disk JSON fixtures.
+src = make_source(fixtures_dir=Path("traces/"), since="7d")  # LOGFIRE_READ_TOKEN -> Logfire
+records = src.records()
+
+# 2. Analyze — deterministic FailureReport: rates, clusters, dead-ends.
+report = build_report(records, low_confidence_threshold=0.8)
+print("\n".join(report.summary_lines()))
+print(report.to_dict())                       # fully serializable
+
+# 3. (In your project) ask an LLM for improvements grounded in `report`,
+#    then parse its reply — generated cases round-trip through CasesFile,
+#    so anything proposed is loadable by the runner above.
+proposals = parse_proposals(model_reply_text)
+print(proposals.recommendations, proposals.cases, proposals.digest)
+```
+
+- **Trace shape** (`aeval.trace.TraceRecord`): `trace_id`, `span_name`,
+  `service`, `start`, `duration_ms`, and a free-form `attributes` dict. Emit one
+  span per agent turn; put per-agent signals (`error`, `escalated`, `confidence`,
+  `category`, `action`, …) in `attributes`. The analyzer reads them by name and
+  tolerates absence.
+- **Source selection** (`make_source`): the Logfire Query API when
+  `LOGFIRE_READ_TOKEN` is set, else the bundled JSON fixtures — so the analyzer
+  (and a hermetic fast gate) always runs with zero external dependencies.
+- **Analysis** (`aeval.improve`): `error_rate`, `escalation_rate`,
+  `low_confidence_rate(threshold)`, `dead_ends`, `cluster_prompts`,
+  `per_service_breakdown`, `build_report`. `low_confidence_rate`'s denominator is
+  only records that carry a `confidence` signal (an errored turn has none — it is
+  already counted by `error_rate`/`dead_ends`).
+- **Proposal parsing** (`parse_proposals`): pure; maps a model reply to
+  `Proposals` (recommendations + a validated `CasesFile` + a digest). Invalid or
+  absent fields degrade to empty.
+
 ## Recommended Shape
 
 Use a code-first eval harness with YAML-authored cases and rubrics.

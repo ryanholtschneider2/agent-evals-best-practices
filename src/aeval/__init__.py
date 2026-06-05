@@ -24,6 +24,13 @@ Two consumption shapes:
 See the README and `templates/` for the YAML shape.
 """
 
+from aeval.improve import (
+    FailureReport,
+    Proposals,
+    ServiceStats,
+    build_report,
+    parse_proposals,
+)
 from aeval.schema import (
     CaseResult,
     CaseSpec,
@@ -32,6 +39,14 @@ from aeval.schema import (
     EvalRunReport,
     RubricCriterion,
     RubricsFile,
+)
+from aeval.trace import (
+    FixtureTraceSource,
+    LogfireTraceSource,
+    TraceRecord,
+    TraceSource,
+    make_source,
+    since_to_interval,
 )
 
 __all__ = [
@@ -42,6 +57,19 @@ __all__ = [
     "EvalRunReport",
     "RubricCriterion",
     "RubricsFile",
+    # trace ingestion (aeval.trace)
+    "TraceRecord",
+    "TraceSource",
+    "FixtureTraceSource",
+    "LogfireTraceSource",
+    "make_source",
+    "since_to_interval",
+    # failure analysis + proposal parsing (aeval.improve)
+    "FailureReport",
+    "ServiceStats",
+    "Proposals",
+    "build_report",
+    "parse_proposals",
 ]
 
 __version__ = "0.1.0"

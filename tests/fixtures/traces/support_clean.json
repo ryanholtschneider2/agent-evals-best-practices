@@ -1,0 +1,15 @@
+{
+  "trace_id": "t-support-clean",
+  "span_name": "support.ask",
+  "start": "2026-06-04T14:00:00Z",
+  "duration_ms": 1200,
+  "attributes": {
+    "service": "support",
+    "model": "claude-haiku-4-5",
+    "latency_ms": 1200,
+    "error": false,
+    "error_kind": "",
+    "escalated": false,
+    "turn_count": 2
+  }
+}
