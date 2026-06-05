@@ -1,0 +1,16 @@
+{
+  "trace_id": "t-email-low-conf",
+  "span_name": "email.classify",
+  "start": "2026-06-04T14:10:00Z",
+  "duration_ms": 1500,
+  "attributes": {
+    "service": "email",
+    "model": "claude-haiku-4-5",
+    "latency_ms": 1500,
+    "error": false,
+    "error_kind": "",
+    "category": "support",
+    "confidence": 0.55,
+    "action": "queued"
+  }
+}

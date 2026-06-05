@@ -1,0 +1,15 @@
+{
+  "trace_id": "t-email-error",
+  "span_name": "email.classify",
+  "start": "2026-06-04T14:15:00Z",
+  "duration_ms": 300,
+  "attributes": {
+    "service": "email",
+    "model": "claude-haiku-4-5",
+    "latency_ms": 300,
+    "error": true,
+    "error_kind": "anthropic 500: upstream unavailable",
+    "category": "support",
+    "action": "errored"
+  }
+}

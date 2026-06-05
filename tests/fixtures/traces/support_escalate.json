@@ -1,0 +1,15 @@
+{
+  "trace_id": "t-support-escalate",
+  "span_name": "support.ask",
+  "start": "2026-06-04T14:05:00Z",
+  "duration_ms": 900,
+  "attributes": {
+    "service": "support",
+    "model": "claude-haiku-4-5",
+    "latency_ms": 900,
+    "error": false,
+    "error_kind": "",
+    "escalated": true,
+    "turn_count": 4
+  }
+}
