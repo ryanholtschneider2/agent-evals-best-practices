@@ -58,6 +58,56 @@ print(report.n_passed, "/", report.n_cases, "passed")
 
 Schema is in `src/aeval/schema.py`; YAML shape mirrors `templates/cases.yaml` + `templates/rubrics.yaml`.
 
+From the CLI, `--runtime module:function` supplies the runtime, `--path` adds
+its directory to `sys.path`, and `--plugin module` imports a module first so it
+can register project evaluators.
+
+#### Check the scorer before trusting a score
+
+A scorer that passes everything, or nothing, looks the same as a real result
+until you test it. Two modes test the scorer instead of the agent:
+
+```bash
+aeval run --cases cases.yaml --mode oracle   # each case's metadata.reference_output; must pass every case
+aeval run --cases cases.yaml --mode null     # empty output; every case must fail
+```
+
+`oracle` is the identity control: if a case fails on its own reference answer,
+the case or the evaluator is wrong. `null` is the floor: a case that passes on
+an empty output measures nothing (in this mode `overall_pass` means every case
+failed). Run both after adding cases or changing an evaluator.
+
+#### Splits, repeats and frozen outputs
+
+```bash
+aeval run --cases cases.yaml --runtime evals.runtime:run \
+  --group-by split --repeat 2 --outputs-dir outputs/2026-12-01
+aeval run --cases cases.yaml --outputs-dir outputs/2026-12-01 --reuse-outputs
+```
+
+- `--group-by split` adds a summary per value of `metadata.split`, so a
+  held-out split (cases the prompt under test has never seen) is reported apart
+  from cases it may recognize.
+- `--repeat N` runs each case N times; `score` is the mean and `run_scores`
+  keeps each run, so run-to-run noise is visible before a change is credited.
+- `--outputs-dir` stores every runtime output; `--reuse-outputs` rescores them
+  without calling the runtime, and fails if one is missing rather than quietly
+  running live.
+
+#### `llm-points`
+
+For judged cases that reduce to a list of points: `mode: recall` scores how
+many of `metadata.expected_points` the output raises; `mode: absent` scores how
+many it no longer raises (a false alarm on an accepted version). Verbatim
+matches need no model call, so the oracle check stays deterministic; the rest
+go to a one-turn Claude call over OAuth.
+
+```yaml
+evaluators:
+  - kind: llm-points
+    params: {points_key: expected_points, mode: recall}
+```
+
 ### Deterministic evaluators
 
 Available in the default registry — referenced by `kind:` in YAML cases:

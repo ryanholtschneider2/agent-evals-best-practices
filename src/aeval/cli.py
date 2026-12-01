@@ -2,7 +2,7 @@
 
 Subcommands:
 - `aeval grade --spec <path> --target <path> [--project <name>]`
-- `aeval run --cases <path>`
+- `aeval run --cases <path> [--runtime mod:fn] [--mode oracle|null] [--group-by key]`
 - `aeval --version`
 """
 
@@ -42,8 +42,27 @@ def _cmd_grade(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_attr(spec: str):
+    """`package.module:attr` -> the attribute."""
+    import importlib
+
+    module, _, attr = spec.partition(":")
+    if not attr:
+        raise SystemExit(f"expected module:attr, got {spec!r}")
+    return getattr(importlib.import_module(module), attr)
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
+    import importlib
+
     from aeval.runner import run_suite
+
+    for extra in args.path or []:
+        sys.path.insert(0, str(extra))
+    # Plugins register project evaluators into aeval.evaluators.REGISTRY on import.
+    for plugin in args.plugin or []:
+        importlib.import_module(plugin)
+    runtime = _load_attr(args.runtime) if args.runtime else None
 
     report = run_suite(
         cases_path=args.cases,
@@ -52,12 +71,22 @@ def _cmd_run(args: argparse.Namespace) -> int:
         case_filter=args.case,
         reports_dir=args.reports_dir,
         suite_name=args.suite or "aeval-suite",
+        runtime=runtime,
+        mode=args.mode,
+        group_by=args.group_by,
+        repeat=args.repeat,
+        outputs_dir=args.outputs_dir,
+        reuse_outputs=args.reuse_outputs,
     )
     print(
-        f"{report.suite}: {report.n_passed}/{report.n_cases} passed "
+        f"{report.suite} [{report.mode}]: {report.n_passed}/{report.n_cases} passed "
         f"({'PASS' if report.overall_pass else 'FAIL'}); "
         f"reports in {args.reports_dir}/"
     )
+    for g in report.groups:
+        print(
+            f"  {report.group_by}={g.group}: {g.n_passed}/{g.n_cases} passed, mean {g.mean_score:.2f}"
+        )
     return 0 if report.overall_pass else 1
 
 
@@ -84,6 +113,30 @@ def main() -> None:
     p_run.add_argument("--case", help="Run cases whose names start with this prefix.")
     p_run.add_argument("--reports-dir", default=Path("reports"), type=Path)
     p_run.add_argument("--suite", help="Logfire marker for the suite.")
+    p_run.add_argument("--runtime", help="module:function, called as (prompt, case) -> output.")
+    p_run.add_argument(
+        "--plugin", action="append", help="Module to import first (registers evaluators)."
+    )
+    p_run.add_argument(
+        "--path", action="append", help="Directory to add to sys.path for --runtime/--plugin."
+    )
+    p_run.add_argument(
+        "--mode",
+        choices=["normal", "oracle", "null"],
+        default="normal",
+        help="oracle: score each case's reference_output (must all pass). "
+        "null: score an empty output (must all fail).",
+    )
+    p_run.add_argument("--group-by", help="Metadata key to summarize by, e.g. split.")
+    p_run.add_argument(
+        "--repeat", type=int, default=1, help="Runs per case; reports mean and each run."
+    )
+    p_run.add_argument("--outputs-dir", type=Path, help="Store each runtime output here.")
+    p_run.add_argument(
+        "--reuse-outputs",
+        action="store_true",
+        help="Rescore stored outputs from --outputs-dir without calling the runtime.",
+    )
     p_run.set_defaults(func=_cmd_run)
 
     args = parser.parse_args()
