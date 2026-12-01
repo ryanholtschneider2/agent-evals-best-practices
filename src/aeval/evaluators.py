@@ -143,6 +143,16 @@ REGISTRY: dict[str, EvaluatorFn] = {
 }
 
 
+def _llm_points(ctx: EvalContext, **params: Any) -> CriterionResult:
+    # Imported on use so the deterministic evaluators need no LLM dependency.
+    from aeval.judges.points import llm_points
+
+    return llm_points(ctx, **params)
+
+
+REGISTRY["llm-points"] = _llm_points
+
+
 def resolve(kind: str) -> EvaluatorFn:
     """Look up an evaluator by `kind:` string. Raises KeyError on miss."""
     if kind not in REGISTRY:
