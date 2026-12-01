@@ -76,6 +76,20 @@ class CaseResult(BaseModel):
     output: str = ""
     trace: dict[str, Any] = Field(default_factory=dict)
     elapsed_seconds: float = 0.0
+    # Repeated runs of the same case (`--repeat`): one score per run, so
+    # run-to-run noise is visible next to the mean in `score`.
+    run_scores: list[float] = Field(default_factory=list)
+    group: str | None = None
+
+
+class GroupSummary(BaseModel):
+    """Aggregate over the cases sharing one `metadata[<group_by>]` value,
+    for example a held-out split reported apart from the rest."""
+
+    group: str
+    n_cases: int
+    n_passed: int
+    mean_score: float
 
 
 class EvalRunReport(BaseModel):
@@ -90,3 +104,8 @@ class EvalRunReport(BaseModel):
     cases: list[CaseResult]
     started_at: str
     finished_at: str
+    # `normal` runs the suite; `oracle` and `null` check the scorer itself
+    # (reference output must pass every case; empty output must fail them).
+    mode: str = "normal"
+    group_by: str | None = None
+    groups: list[GroupSummary] = Field(default_factory=list)
