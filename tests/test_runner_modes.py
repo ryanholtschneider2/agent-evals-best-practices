@@ -161,3 +161,25 @@ def test_llm_points_matcher_error_is_a_zero_with_reason(monkeypatch):
     )
     res = points_mod.llm_points(ctx)
     assert res.score == 0.0 and "matcher failed" in res.reason
+
+
+def test_claude_matcher_retries_then_falls_back_to_another_model():
+    calls: list[str | None] = []
+
+    def ask(prompt, model):
+        calls.append(model)
+        if model == "sonnet":
+            raise RuntimeError("safeguards flagged this message")
+        return '{"reasoning": "x", "covered": [true, false], "confidence": "high"}'
+
+    got = points_mod.claude_matcher("text", ["a", "b"], model="sonnet", ask=ask)
+    assert got == [True, False]
+    assert calls == ["sonnet", "sonnet", "opus"]
+
+
+def test_claude_matcher_reports_every_failure():
+    def ask(prompt, model):
+        return "no json here"
+
+    with pytest.raises(RuntimeError, match="all matcher attempts failed.*no JSON"):
+        points_mod.claude_matcher("text", ["a"], model="sonnet", ask=ask)

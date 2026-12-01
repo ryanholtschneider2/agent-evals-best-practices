@@ -58,15 +58,13 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
-def claude_matcher(text: str, points: list[str], model: str | None = None) -> list[bool]:
-    """One-turn Claude Code call over OAuth. Raises on an unusable reply so the
-    criterion records an error instead of a silent zero."""
-    os.environ.pop("ANTHROPIC_API_KEY", None)
+def _ask_claude(prompt: str, model: str | None) -> str:
+    """One turn, no tools. With tools available the model sometimes tries to
+    open files the text mentions and the call ends on the turn limit or a
+    safeguard refusal instead of an answer."""
     from claude_agent_sdk import ClaudeAgentOptions, query
 
-    numbered = "\n".join(f"{i + 1}. {p}" for i, p in enumerate(points))
-    prompt = MATCH_PROMPT.format(points=numbered, text=text[:60000])
-    opts: dict[str, Any] = {"max_turns": 1, "allowed_tools": []}
+    opts: dict[str, Any] = {"max_turns": 1, "tools": []}
     if model:
         opts["model"] = model
     options = ClaudeAgentOptions(**opts)
@@ -82,14 +80,45 @@ def claude_matcher(text: str, points: list[str], model: str | None = None) -> li
                     final = final or block.text
         return final
 
-    reply = asyncio.run(_run())
+    return asyncio.run(_run())
+
+
+def _parse_covered(reply: str, n: int) -> list[bool]:
     match = re.search(r"\{.*\}", reply, re.DOTALL)
     if not match:
         raise ValueError("matcher reply had no JSON")
     covered = json.loads(match.group(0)).get("covered")
-    if not isinstance(covered, list) or len(covered) != len(points):
-        raise ValueError(f"matcher returned {covered!r} for {len(points)} points")
+    if not isinstance(covered, list) or len(covered) != n:
+        raise ValueError(f"matcher returned {covered!r} for {n} points")
     return [bool(c) for c in covered]
+
+
+# Tried in order after the requested model; a transient refusal or bad reply
+# on one model should not turn into a zero score.
+FALLBACK_MODELS: tuple[str, ...] = ("opus",)
+ATTEMPTS_PER_MODEL = 2
+
+
+def claude_matcher(
+    text: str,
+    points: list[str],
+    model: str | None = None,
+    ask: Callable[[str, str | None], str] | None = None,
+) -> list[bool]:
+    """Claude Code over OAuth, no tools. Retries, then falls back to another
+    model; raises with every error seen so the criterion records why."""
+    os.environ.pop("ANTHROPIC_API_KEY", None)
+    ask = ask or _ask_claude
+    numbered = "\n".join(f"{i + 1}. {p}" for i, p in enumerate(points))
+    prompt = MATCH_PROMPT.format(points=numbered, text=text[:60000])
+    errors: list[str] = []
+    for m in [model, *[f for f in FALLBACK_MODELS if f != model]]:
+        for _ in range(ATTEMPTS_PER_MODEL):
+            try:
+                return _parse_covered(ask(prompt, m), len(points))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{m or 'default'}: {str(exc)[:160]}")
+    raise RuntimeError("all matcher attempts failed: " + " | ".join(errors))
 
 
 # Swappable for tests and for other providers.
